@@ -2,12 +2,17 @@ const express = require("express");
 const cors = require("cors");
 const bodyParser = require("body-parser");
 const mongoose = require("mongoose");
+const passport = require("passport");
+const GoogleStrategy = require("passport-google-oauth20").Strategy;
 
 const app = express();
 const PORT = 5000;
 
 app.use(cors());
 app.use(bodyParser.json());
+app.use(require("express-session")({ secret: "heritage_secret", resave: false, saveUninitialized: false }));
+app.use(passport.initialize());
+app.use(passport.session());
 
 mongoose.connect("mongodb://localhost:27017/heritage_users", {
   useNewUrlParser: true,
@@ -58,6 +63,49 @@ app.post("/login", async (req, res) => {
     res.status(500).json({ message: "Server error." });
   }
 });
+
+passport.use(
+  new GoogleStrategy(
+    {
+      clientID: "GOOGLE_CLIENT_ID",
+      clientSecret: "GOOGLE_CLIENT_SECRET",
+      callbackURL: "http://localhost:5000/auth/google/callback",
+    },
+    async (accessToken, refreshToken, profile, done) => {
+      const email = profile.emails[0].value;
+      let user = await User.findOne({ email });
+      if (!user) {
+        user = new User({
+          firstName: profile.name.givenName,
+          lastName: profile.name.familyName,
+          email,
+          password: "", // No password for Google users
+        });
+        await user.save();
+      }
+      return done(null, user);
+    }
+  )
+);
+
+passport.serializeUser((user, done) => {
+  done(null, user.id);
+});
+passport.deserializeUser(async (id, done) => {
+  const user = await User.findById(id);
+  done(null, user);
+});
+
+app.get("/auth/google", passport.authenticate("google", { scope: ["profile", "email"] }));
+
+app.get(
+  "/auth/google/callback",
+  passport.authenticate("google", { failureRedirect: "/login" }),
+  (req, res) => {
+    // Send user info to frontend (can redirect or send JSON)
+    res.redirect("http://localhost:3000/?firstName=" + req.user.firstName);
+  }
+);
 
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT}`);
