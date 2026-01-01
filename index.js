@@ -112,6 +112,4 @@ app.listen(PORT, () => {
 });
 
 
-// Instead of doing code what i am doing is just prompting ai which is giving me solutions i am making plans that i dont execute at all 
 
-// Just siting in front of my screen and watching videos but not able to do any of the shit 
